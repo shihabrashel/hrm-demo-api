@@ -1,0 +1,71 @@
+package com.example.hrm_demo_api.entity;
+
+import jakarta.persistence.*;
+import lombok.Getter;
+
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
+import java.util.HashSet;
+import java.util.Set;
+
+@Getter
+@Entity
+@Table(name = "users")
+public class User {
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(name = "username", nullable = false, unique = true, length = 100)
+    private String username;
+
+    @Column(name = "password_hash", nullable = false, length = 255)
+    private String passwordHash;
+
+    @Column(name = "is_active", nullable = false)
+    private boolean active = true;
+
+    @Column(name = "created_on", nullable = false, updatable = false)
+    private LocalDateTime createdOn;
+
+    @Column(name = "created_by", updatable = false)
+    private Long createdBy;
+
+    @Column(name = "updated_on")
+    private LocalDateTime updatedOn;
+
+    @Column(name = "updated_by")
+    private Long updatedBy;
+
+    protected User(){
+
+    }
+
+    public User(String username, String passwordHash, Long createdBy) {
+        this.username = username;
+        this.passwordHash = passwordHash;
+        this.createdBy = createdBy;
+    }
+
+    @PrePersist
+    private void setCreationTimestamp() {
+        createdOn = LocalDateTime.now(ZoneOffset.UTC);
+    }
+
+    @PreUpdate
+    private void setUpdateTimestamp() {
+        updatedOn = LocalDateTime.now(ZoneOffset.UTC);
+    }
+
+    @ManyToMany(fetch = FetchType.LAZY)
+    @JoinTable(
+            name = "user_roles",
+            joinColumns = @JoinColumn(name = "user_id"),
+            inverseJoinColumns = @JoinColumn(name = "role_id")
+    )
+    private Set<Role> roles = new HashSet<>();
+
+    public void assignRole(Role role) {
+        roles.add(role);
+    }
+}
