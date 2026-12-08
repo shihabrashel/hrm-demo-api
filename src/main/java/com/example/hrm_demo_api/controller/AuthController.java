@@ -1,0 +1,75 @@
+package com.example.hrm_demo_api.controller;
+
+import com.example.hrm_demo_api.dto.login.LoginRequest;
+import com.example.hrm_demo_api.dto.login.LoginResponse;
+import com.example.hrm_demo_api.dto.login.RefreshTokenRequest;
+import com.example.hrm_demo_api.service.AuthService;
+import com.example.hrm_demo_api.service.JwtService;
+import com.example.hrm_demo_api.service.RefreshTokenService;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.CacheControl;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.ResponseCookie;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.security.NoSuchAlgorithmException;
+import java.util.Map;
+
+@RestController
+@RequestMapping("${app.api.auth-path}")
+public class AuthController {
+
+    private final AuthService authService;
+    private final JwtService jwtService;
+    private final RefreshTokenService refreshTokenService;
+    private final boolean refreshCookieSecure;
+
+    public AuthController(AuthService authService
+    ,JwtService jwtService
+    ,RefreshTokenService refreshTokenService,
+    @Value("${REFRESH_COOKIE_SECURE:true}") boolean refreshCookieSecure) {
+        this.authService=authService;
+        this.jwtService=jwtService;
+        this.refreshTokenService=refreshTokenService;
+        this.refreshCookieSecure=refreshCookieSecure;
+    }
+
+    @PostMapping("/login")
+    public ResponseEntity<LoginResponse> login(@RequestBody LoginRequest request) throws NoSuchAlgorithmException {
+        var loginUser= authService.verifyCredentials(request);
+        var accessToken=jwtService.generateAccessToken(loginUser);
+        var refreshToken=refreshTokenService.issueForLogin(loginUser.userId());
+
+        var loginResponse= new LoginResponse(
+                loginUser.userId()
+                ,loginUser.username()
+                ,loginUser.roles()
+                ,accessToken
+                ,refreshToken);
+
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .body(loginResponse);
+    }
+
+    @PostMapping("/refresh")
+    public ResponseEntity<LoginResponse> refresh(
+            @RequestBody RefreshTokenRequest request
+            ) throws NoSuchAlgorithmException {
+        var user = refreshTokenService.verifyRefreshToken(request.refreshToken());
+        var accessToken = jwtService.generateAccessToken(user);
+
+        var response = new LoginResponse(
+                user.userId(),
+                user.username(),
+                user.roles(),
+                accessToken,
+                request.refreshToken()
+        );
+
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .body(response);
+    }
+}
