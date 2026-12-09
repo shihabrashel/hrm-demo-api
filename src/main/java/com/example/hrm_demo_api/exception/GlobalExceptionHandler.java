@@ -11,7 +11,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import java.security.NoSuchAlgorithmException;
 
 @RestControllerAdvice
-public class GlobalExceptionHandler{
+public class GlobalExceptionHandler {
     @ExceptionHandler(BadCredentialsException.class)
     public ProblemDetail handleBadCredentials() {
         return ProblemDetail.forStatusAndDetail(
@@ -40,5 +40,19 @@ public class GlobalExceptionHandler{
         return ResponseEntity.status(status)
                 .header(HttpHeaders.RETRY_AFTER, Long.toString(exception.getRetryAfterSeconds()))
                 .body(problem);
+    }
+
+    @ExceptionHandler(DuplicateEmployeeCodeException.class)
+    public ProblemDetail handleDuplicateEmployeeCode() {
+        return ProblemDetail.forStatusAndDetail(
+                HttpStatus.CONFLICT,
+                "Employee code already exists."
+        );
+    }
+    @ExceptionHandler(EmployeeNotFoundException.class)
+    public ProblemDetail handleEmployeeNotFound(EmployeeNotFoundException exception) {
+        return ProblemDetail.forStatusAndDetail(
+                HttpStatus.NOT_FOUND, exception.getMessage()
+        );
     }
 }
