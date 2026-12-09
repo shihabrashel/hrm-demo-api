@@ -22,11 +22,16 @@ public class SecurityConfig {
                                                    @Value("${app.api.base-path}") String apiBasePath){
 
         var paths = PathPatternRequestMatcher.withDefaults();
+
         var login = paths.matcher(HttpMethod.POST, authPath + "/login");
         var refresh = paths.matcher(HttpMethod.POST, authPath + "/refresh");
+        var logout = paths.matcher(HttpMethod.POST, authPath + "/logout");
+
         var createEmployee = paths.matcher(HttpMethod.POST, apiBasePath + "/employees");
         var updateEmployee = paths.matcher(HttpMethod.PUT, apiBasePath + "/employees/{id}");
         var deleteEmployee = paths.matcher(HttpMethod.DELETE, apiBasePath + "/employees/{id}");
+
+        var createUser = paths.matcher(HttpMethod.POST, apiBasePath + "/users");
 
         var roleConverter = new JwtGrantedAuthoritiesConverter();
         roleConverter.setAuthoritiesClaimName("roles");
@@ -39,14 +44,16 @@ public class SecurityConfig {
                 .sessionManagement(session ->
                         session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers(login, refresh).permitAll()
+                        .requestMatchers(login, refresh, logout).permitAll()
                         .anyRequest().authenticated())
                 .csrf(csrf -> csrf.ignoringRequestMatchers(
                         login
                         , refresh
+                        , logout
                         , createEmployee
-                        ,updateEmployee
-                        ,deleteEmployee))
+                        , updateEmployee
+                        , deleteEmployee
+                        , createUser))
                 .oauth2ResourceServer(oauth2 -> oauth2
                         .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtConverter)))
                 .build();

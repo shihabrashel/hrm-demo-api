@@ -87,4 +87,8 @@ public class Employee {
         this.deleted = true;
         this.updatedBy = actorUserId;
     }
+    public void linkUser(Long userId, Long actorUserId) {
+        this.userId = userId;
+        this.updatedBy = actorUserId;
+    }
 }

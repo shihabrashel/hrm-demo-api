@@ -37,6 +37,9 @@ public class User {
     @Column(name = "updated_by")
     private Long updatedBy;
 
+    @Column(name = "is_deleted", nullable = false)
+    private boolean deleted;
+
     protected User(){
 
     }
@@ -67,5 +70,25 @@ public class User {
 
     public void assignRole(Role role) {
         roles.add(role);
+    }
+
+    public void markDeleted(Long actorUserId) {
+        this.deleted = true;
+        this.updatedBy = actorUserId;
+    }
+
+    public void updateDetails(String username, boolean active, Long actorUserId) {
+        this.username = username;
+        this.active = active;
+        this.updatedBy = actorUserId;
+    }
+    public void changePasswordHash(String passwordHash, Long updatedBy) {
+        this.passwordHash = passwordHash;
+        this.updatedBy = updatedBy;
+    }
+
+    public void changeActiveStatus(boolean active, Long updatedBy) {
+        this.active = active;
+        this.updatedBy = updatedBy;
     }
 }

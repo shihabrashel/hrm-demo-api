@@ -55,4 +55,9 @@ public class GlobalExceptionHandler {
                 HttpStatus.NOT_FOUND, exception.getMessage()
         );
     }
+
+    @ExceptionHandler(UserAccountConflictException.class)
+    public ProblemDetail handleUserAccountConflict(UserAccountConflictException exception) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, exception.getMessage());
+    }
 }
