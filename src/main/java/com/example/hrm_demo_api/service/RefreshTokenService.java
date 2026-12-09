@@ -82,6 +82,19 @@ public class RefreshTokenService {
         return new LoginUser(user.getId(), user.getUsername(), roles);
     }
 
+    @Transactional
+    public void logout(String rawToken) throws NoSuchAlgorithmException {
+        if (rawToken == null || rawToken.isBlank()) {
+            return;
+        }
+
+        refreshTokenRepository.findByTokenHash(hashToken(rawToken))
+                .ifPresent(token -> refreshTokenRepository.revokeSession(
+                        token.getSessionId(),
+                        LocalDateTime.now(ZoneOffset.UTC)
+                ));
+    }
+
     private byte[] hashToken(String rawToken) throws NoSuchAlgorithmException {
         return MessageDigest.getInstance("SHA-256")
                 .digest(rawToken.getBytes(StandardCharsets.UTF_8));

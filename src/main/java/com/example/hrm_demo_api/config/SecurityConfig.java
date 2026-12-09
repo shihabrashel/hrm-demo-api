@@ -27,12 +27,6 @@ public class SecurityConfig {
         var refresh = paths.matcher(HttpMethod.POST, authPath + "/refresh");
         var logout = paths.matcher(HttpMethod.POST, authPath + "/logout");
 
-        var createEmployee = paths.matcher(HttpMethod.POST, apiBasePath + "/employees");
-        var updateEmployee = paths.matcher(HttpMethod.PUT, apiBasePath + "/employees/{id}");
-        var deleteEmployee = paths.matcher(HttpMethod.DELETE, apiBasePath + "/employees/{id}");
-
-        var createUser = paths.matcher(HttpMethod.POST, apiBasePath + "/users");
-
         var roleConverter = new JwtGrantedAuthoritiesConverter();
         roleConverter.setAuthoritiesClaimName("roles");
         roleConverter.setAuthorityPrefix("ROLE_");
@@ -49,11 +43,7 @@ public class SecurityConfig {
                 .csrf(csrf -> csrf.ignoringRequestMatchers(
                         login
                         , refresh
-                        , logout
-                        , createEmployee
-                        , updateEmployee
-                        , deleteEmployee
-                        , createUser))
+                        , logout))
                 .oauth2ResourceServer(oauth2 -> oauth2
                         .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtConverter)))
                 .build();

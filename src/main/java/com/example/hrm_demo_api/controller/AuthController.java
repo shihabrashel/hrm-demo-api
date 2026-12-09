@@ -9,10 +9,7 @@ import com.example.hrm_demo_api.service.JwtService;
 import com.example.hrm_demo_api.service.LoginRateLimiter;
 import com.example.hrm_demo_api.service.RefreshTokenService;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.http.CacheControl;
-import org.springframework.http.HttpHeaders;
-import org.springframework.http.ResponseCookie;
-import org.springframework.http.ResponseEntity;
+import org.springframework.http.*;
 import org.springframework.web.bind.annotation.*;
 
 import java.security.NoSuchAlgorithmException;
@@ -82,5 +79,11 @@ public class AuthController {
         return ResponseEntity.ok()
                 .cacheControl(CacheControl.noStore())
                 .body(response);
+    }
+    @PostMapping("/logout")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void logout(@RequestBody RefreshTokenRequest request)
+            throws NoSuchAlgorithmException {
+        refreshTokenService.logout(request.refreshToken());
     }
 }
