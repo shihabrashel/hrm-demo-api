@@ -4,8 +4,10 @@ import com.example.hrm_demo_api.dto.employee.CreateEmployeeRequest;
 import com.example.hrm_demo_api.dto.employee.EmployeeResponse;
 import com.example.hrm_demo_api.dto.employee.UpdateEmployeeRequest;
 import com.example.hrm_demo_api.service.EmployeeService;
+import jakarta.annotation.security.PermitAll;
 import jakarta.annotation.security.RolesAllowed;
 import jakarta.validation.Valid;
+import org.springframework.context.annotation.Role;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -37,7 +39,6 @@ public class EmployeeController {
     public List<EmployeeResponse> getAllEmployees() {
         return employeeService.getAllEmployees();
     }
-
     @GetMapping("/{id}")
     public EmployeeResponse getEmployee(@PathVariable("id") Long id) {
         return employeeService.getEmployee(id);
