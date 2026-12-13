@@ -20,13 +20,14 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 import org.springframework.web.servlet.HandlerMapping;
 import org.springframework.web.util.UriComponentsBuilder;
+import org.springframework.web.cors.CorsUtils;
 
 @Component
 @Order(Ordered.HIGHEST_PRECEDENCE + 10)
 public class RequestLoggingFilter extends OncePerRequestFilter {
 
     private static final List<String> ALLOWED_QUERY_PARAMETERS =
-            List.of("page", "size", "sort");
+            List.of("page", "size", "sort","entityType","entityId","level");
 
     private final ApplicationLogService applicationLogService;
 
@@ -37,7 +38,8 @@ public class RequestLoggingFilter extends OncePerRequestFilter {
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
         String apiPrefix = request.getContextPath() + "/api/";
-        return !request.getRequestURI().startsWith(apiPrefix);
+        return !request.getRequestURI().startsWith(apiPrefix)
+                || CorsUtils.isPreFlightRequest(request);
     }
 
     @Override
