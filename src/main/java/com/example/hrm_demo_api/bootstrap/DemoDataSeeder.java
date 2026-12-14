@@ -33,10 +33,10 @@ public class DemoDataSeeder implements ApplicationRunner {
     @Override
     @Transactional
     public void run(ApplicationArguments args) throws Exception {
-        seedUser("hr_admin", "HR_ADMIN", "HRM_ADMIN_PASSWORD");
-        seedUser("demo_employee", "EMPLOYEE", "HRM_EMPLOYEE_PASSWORD");
+        seedUser("hr_admin","surashel891@gmail.com", "HR_ADMIN", "HRM_ADMIN_PASSWORD");
+        seedUser("demo_employee","shihab.uddin.aiub@gmail.com", "EMPLOYEE", "HRM_EMPLOYEE_PASSWORD");
     }
-    private void seedUser(String username, String roleCode, String passwordVariable) {
+    private void seedUser(String username,String email, String roleCode, String passwordVariable) {
         if (userRepository.existsByUsername(username)) {
             return;
         }
@@ -49,7 +49,7 @@ public class DemoDataSeeder implements ApplicationRunner {
             throw new IllegalStateException(passwordVariable + " must not be blank");
         }
 
-        User user = new User(username, passwordEncoder.encode(password), null);
+        User user = new User(username,email, passwordEncoder.encode(password), null);
         user.assignRole(role);
         userRepository.save(user);
     }

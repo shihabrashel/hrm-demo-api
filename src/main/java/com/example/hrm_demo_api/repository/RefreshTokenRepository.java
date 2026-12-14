@@ -29,4 +29,19 @@ public interface RefreshTokenRepository extends JpaRepository<RefreshToken,Long>
             @Param("sessionId") String sessionId,
             @Param("now") LocalDateTime now
     );
+
+    @Modifying
+    @Query("""
+    update RefreshToken t
+    set t.revokedAt = :now
+    where t.user.id = :userId and t.revokedAt is null
+    """)
+    void revokeAllForUser(@Param("userId") Long userId, @Param("now") LocalDateTime now);
+
+    @Query("""
+    select t.user.id
+    from RefreshToken t
+    where t.tokenHash = :tokenHash
+    """)
+    Optional<Long> findUserIdByTokenHash(@Param("tokenHash") byte[] tokenHash);
 }

@@ -1,13 +1,9 @@
 package com.example.hrm_demo_api.controller;
 
-import com.example.hrm_demo_api.dto.login.LoginRequest;
-import com.example.hrm_demo_api.dto.login.LoginResponse;
-import com.example.hrm_demo_api.dto.login.RefreshTokenRequest;
+import com.example.hrm_demo_api.dto.login.*;
 import com.example.hrm_demo_api.exception.LoginRateLimitExceededException;
-import com.example.hrm_demo_api.service.AuthService;
-import com.example.hrm_demo_api.service.JwtService;
-import com.example.hrm_demo_api.service.LoginRateLimiter;
-import com.example.hrm_demo_api.service.RefreshTokenService;
+import com.example.hrm_demo_api.service.*;
+import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.*;
 import org.springframework.web.bind.annotation.*;
@@ -23,62 +19,62 @@ public class AuthController {
     private final AuthService authService;
     private final JwtService jwtService;
     private final RefreshTokenService refreshTokenService;
-    private final boolean refreshCookieSecure;
     private final LoginRateLimiter loginRateLimiter;
+    private final OtpService otpService;
 
     public AuthController(AuthService authService
-    ,JwtService jwtService
-    ,RefreshTokenService refreshTokenService,
-    @Value("${REFRESH_COOKIE_SECURE:true}") boolean refreshCookieSecure
-    ,LoginRateLimiter loginRateLimiter) {
+    , JwtService jwtService
+    , RefreshTokenService refreshTokenService
+    , LoginRateLimiter loginRateLimiter, OtpService otpService) {
         this.authService=authService;
         this.jwtService=jwtService;
         this.refreshTokenService=refreshTokenService;
-        this.refreshCookieSecure=refreshCookieSecure;
         this.loginRateLimiter=loginRateLimiter;
+        this.otpService = otpService;
     }
 
     @PostMapping("/login")
-    public ResponseEntity<LoginResponse> login(@RequestBody LoginRequest request
-            ,HttpServletRequest httpRequest) throws NoSuchAlgorithmException {
+    public ResponseEntity<ChallengeResponse> login(
+            @Valid @RequestBody LoginRequest request,
+            HttpServletRequest httpRequest
+    ) {
         long retryAfter = loginRateLimiter.retryAfterSeconds(httpRequest.getRemoteAddr());
         if (retryAfter > 0) {
             throw new LoginRateLimitExceededException(retryAfter);
         }
-        var loginUser= authService.verifyCredentials(request);
-        var accessToken=jwtService.generateAccessToken(loginUser);
-        var refreshToken=refreshTokenService.issueForLogin(loginUser.userId());
-
-        var loginResponse= new LoginResponse(
-                loginUser.userId()
-                ,loginUser.username()
-                ,loginUser.roles()
-                ,accessToken
-                ,refreshToken);
 
         return ResponseEntity.ok()
                 .cacheControl(CacheControl.noStore())
-                .body(loginResponse);
+                .body(otpService.beginLogin(request));
     }
-
+    @PostMapping("/verify-otp")
+    public ResponseEntity<LoginResponse> verifyOtp(@Valid @RequestBody VerifyOtpRequest request) {
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .body(otpService.verifyOtp(request.challengeId(), request.code()));
+    }
     @PostMapping("/refresh")
     public ResponseEntity<LoginResponse> refresh(
             @RequestBody RefreshTokenRequest request
-            ) throws NoSuchAlgorithmException {
-        var user = refreshTokenService.verifyRefreshToken(request.refreshToken());
-        var accessToken = jwtService.generateAccessToken(user);
+    ) throws NoSuchAlgorithmException {
+        var session = refreshTokenService.verifyRefreshToken(request.refreshToken());
 
-        var response = new LoginResponse(
-                user.userId(),
-                user.username(),
-                user.roles(),
-                accessToken,
-                request.refreshToken()
+        String accessToken = jwtService.generateAccessToken(
+                session.userId(),
+                session.username(),
+                session.roles(),
+                session.sessionId()
         );
 
         return ResponseEntity.ok()
                 .cacheControl(CacheControl.noStore())
-                .body(response);
+                .body(new LoginResponse(
+                        session.userId(),
+                        session.username(),
+                        session.roles(),
+                        accessToken,
+                        request.refreshToken()
+                ));
     }
     @PostMapping("/logout")
     @ResponseStatus(HttpStatus.NO_CONTENT)

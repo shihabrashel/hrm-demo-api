@@ -11,6 +11,7 @@ import org.springframework.stereotype.Service;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 
 @Service
 public class JwtService {
@@ -21,21 +22,24 @@ public class JwtService {
         this.jwtEncoder=jwtEncoder;
     }
 
-    public String generateAccessToken(LoginUser loginUser){
-        var now= Instant.now();
+    public String generateAccessToken (Long userId
+            , String username
+            , List<String> roles
+            , String sessionId
+    ) {
+        var now = Instant.now();
 
-        var claims=JwtClaimsSet.builder()
+        var claims = JwtClaimsSet.builder()
                 .issuer(JwtConfig.ISSUER)
-                .subject(loginUser.userId().toString())
+                .subject(userId.toString())
                 .issuedAt(now)
                 .expiresAt(now.plus(ACCESS_TOKEN_TTL))
-                .claim("userName",loginUser.username())
-                .claim("roles",loginUser.roles())
+                .claim("username", username)
+                .claim("roles", roles)
+                .claim("sid", sessionId)
                 .build();
 
-        var header= JwsHeader.with(MacAlgorithm.HS256).build();
-
-        return jwtEncoder.encode(JwtEncoderParameters.from(header,claims))
-                .getTokenValue();
+        var header = JwsHeader.with(MacAlgorithm.HS256).build();
+        return jwtEncoder.encode(JwtEncoderParameters.from(header, claims)).getTokenValue();
     }
 }

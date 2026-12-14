@@ -1,6 +1,7 @@
 package com.example.hrm_demo_api.service;
 
 import com.example.hrm_demo_api.dto.login.LoginUser;
+import com.example.hrm_demo_api.dto.login.VerifiedRefresh;
 import com.example.hrm_demo_api.entity.RefreshToken;
 import com.example.hrm_demo_api.entity.Role;
 import com.example.hrm_demo_api.entity.User;
@@ -9,6 +10,7 @@ import com.example.hrm_demo_api.repository.UserRepository;
 import jakarta.transaction.Transactional;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 
 import java.nio.charset.StandardCharsets;
 import java.security.NoSuchAlgorithmException;
@@ -17,6 +19,7 @@ import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.Base64;
+import java.util.List;
 import java.util.UUID;
 import java.security.MessageDigest;
 
@@ -55,32 +58,6 @@ public class RefreshTokenService {
         return rawToken;
     }
 
-    @org.springframework.transaction.annotation.Transactional(rollbackFor = NoSuchAlgorithmException.class)
-    public LoginUser verifyRefreshToken(String rawToken) throws NoSuchAlgorithmException {
-        if (rawToken == null || rawToken.isBlank()) {
-            throw new BadCredentialsException("Invalid refresh token");
-        }
-
-        var token = refreshTokenRepository.findByTokenHash(hashToken(rawToken))
-                .orElseThrow(() -> new BadCredentialsException("Invalid refresh token"));
-
-        LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
-        User user = token.getUser();
-
-        if (token.getRevokedAt() != null
-                || !token.getExpiresAt().isAfter(now)
-                || !user.isActive()) {
-            throw new BadCredentialsException("Invalid refresh token");
-        }
-
-        var roles = user.getRoles().stream()
-                .filter(Role::isActive)
-                .map(Role::getCode)
-                .sorted()
-                .toList();
-
-        return new LoginUser(user.getId(), user.getUsername(), roles);
-    }
 
     @Transactional
     public void logout(String rawToken) throws NoSuchAlgorithmException {
@@ -94,9 +71,74 @@ public class RefreshTokenService {
                         LocalDateTime.now(ZoneOffset.UTC)
                 ));
     }
+    @org.springframework.transaction.annotation.Transactional(
+            propagation = org.springframework.transaction.annotation.Propagation.MANDATORY
+    )
+    public String replaceSession(User user, String sessionId, LocalDateTime now) {
+        refreshTokenRepository.revokeAllForUser(user.getId(), now);
+
+        String rawToken = generateRawToken();
+
+        try {
+            refreshTokenRepository.save(new RefreshToken(
+                    user,
+                    sessionId,
+                    hashToken(rawToken),
+                    now,
+                    now.plus(SESSION_TTL)
+            ));
+        } catch (NoSuchAlgorithmException exception) {
+            throw new IllegalStateException("Unable to issue refresh token", exception);
+        }
+
+        return rawToken;
+    }
+
+    @Transactional
+    public VerifiedRefresh verifyRefreshToken(String rawToken)
+            throws NoSuchAlgorithmException {
+        if (rawToken == null || rawToken.isBlank()) {
+            throw new BadCredentialsException("Invalid refresh token");
+        }
+
+        byte[] tokenHash = hashToken(rawToken);
+
+        Long userId = refreshTokenRepository.findUserIdByTokenHash(tokenHash)
+                .orElseThrow(() -> new BadCredentialsException("Invalid refresh token"));
+
+        User user = userRepository.findByIdForUpdate(userId)
+                .orElseThrow(() -> new BadCredentialsException("Invalid refresh token"));
+
+        RefreshToken token = refreshTokenRepository.findByTokenHash(tokenHash)
+                .orElseThrow(() -> new BadCredentialsException("Invalid refresh token"));
+
+        LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
+        String sessionId = token.getSessionId();
+
+        if (!user.isActive()
+                || user.isDeleted()
+                || token.getRevokedAt() != null
+                || !token.getExpiresAt().isAfter(now)
+                || !sessionId.equals(user.getActiveSessionId())) {
+            throw new BadCredentialsException("Invalid refresh token");
+        }
+
+        List<String> roles = user.getRoles().stream()
+                .filter(Role::isActive)
+                .map(Role::getCode)
+                .sorted()
+                .toList();
+
+        return new VerifiedRefresh(user.getId(), user.getUsername(), roles, sessionId);
+    }
 
     private byte[] hashToken(String rawToken) throws NoSuchAlgorithmException {
         return MessageDigest.getInstance("SHA-256")
                 .digest(rawToken.getBytes(StandardCharsets.UTF_8));
+    }
+    private String generateRawToken() {
+        byte[] bytes = new byte[32];
+        secureRandom.nextBytes(bytes);
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
     }
 }

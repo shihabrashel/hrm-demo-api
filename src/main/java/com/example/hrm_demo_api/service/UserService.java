@@ -73,7 +73,7 @@ public class UserService {
         var role = roleRepository.findByCodeAndActiveTrue("EMPLOYEE")
                 .orElseThrow(() -> new IllegalStateException("Active EMPLOYEE role is missing."));
 
-        var user = new User(username, passwordEncoder.encode(request.password()), actorUserId);
+        var user = new User(username,request.email(), passwordEncoder.encode(request.password()), actorUserId);
         user.assignRole(role);
 
         var saved = userRepository.save(user);

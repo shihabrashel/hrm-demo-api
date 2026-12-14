@@ -25,6 +25,7 @@ public class SecurityConfig {
         var paths = PathPatternRequestMatcher.withDefaults();
 
         var login = paths.matcher(HttpMethod.POST, authPath + "/login");
+        var verifyOtp=paths.matcher(HttpMethod.POST, authPath + "/verify-otp");
         var refresh = paths.matcher(HttpMethod.POST, authPath + "/refresh");
         var logout = paths.matcher(HttpMethod.POST, authPath + "/logout");
 
@@ -40,10 +41,11 @@ public class SecurityConfig {
                 .sessionManagement(session ->
                         session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers(login, refresh, logout).permitAll()
+                        .requestMatchers(login, refresh, logout,verifyOtp).permitAll()
                         .anyRequest().authenticated())
                 .csrf(csrf -> csrf.ignoringRequestMatchers(
                         login
+                        , verifyOtp
                         , refresh
                         , logout))
                 .oauth2ResourceServer(oauth2 -> oauth2

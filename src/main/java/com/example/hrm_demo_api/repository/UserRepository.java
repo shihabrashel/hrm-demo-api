@@ -31,4 +31,8 @@ public interface UserRepository extends JpaRepository<User,Long> {
     Optional<User> findByIdForUpdate(@Param("id") Long id);
 
     boolean existsByUsernameAndIdNot(String username, Long id);
+
+    boolean existsByIdAndActiveTrueAndDeletedFalseAndActiveSessionId(
+            Long id, String activeSessionId
+    );
 }

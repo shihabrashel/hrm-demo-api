@@ -40,12 +40,22 @@ public class User {
     @Column(name = "is_deleted", nullable = false)
     private boolean deleted;
 
+    @Column(name = "email", length = 254)
+    private String email;
+
+    @Column(name = "email_verified_at")
+    private LocalDateTime emailVerifiedAt;
+
+    @Column(name = "active_session_id", length = 36)
+    private String activeSessionId;
+
     protected User(){
 
     }
 
-    public User(String username, String passwordHash, Long createdBy) {
+    public User(String username, String email, String passwordHash, Long createdBy) {
         this.username = username;
+        this.email= email;
         this.passwordHash = passwordHash;
         this.createdBy = createdBy;
     }
@@ -90,5 +100,14 @@ public class User {
     public void changeActiveStatus(boolean active, Long updatedBy) {
         this.active = active;
         this.updatedBy = updatedBy;
+    }
+
+    public void activateVerifiedSession(String sessionId, LocalDateTime verifiedAt) {
+        this.activeSessionId = sessionId;
+        this.emailVerifiedAt = verifiedAt;
+    }
+
+    public void clearActiveSession() {
+        this.activeSessionId = null;
     }
 }
