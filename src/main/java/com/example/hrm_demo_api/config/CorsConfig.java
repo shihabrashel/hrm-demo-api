@@ -18,9 +18,9 @@ public class CorsConfig {
         var config = new CorsConfiguration();
 
         config.setAllowedOrigins(List.of(allowedOrigin));
-        config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
-        config.setAllowedHeaders(List.of("Authorization", "Content-Type"));
-        config.setExposedHeaders(List.of("Retry-After"));
+        config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
+        config.setAllowedHeaders(List.of("Authorization", "Content-Type", "X-Transport"));
+        config.setExposedHeaders(List.of("Retry-After", "X-Request-ID", "X-Transport-Error"));
         config.setAllowCredentials(false);
 
         var source = new UrlBasedCorsConfigurationSource();

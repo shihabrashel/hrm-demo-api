@@ -2,7 +2,6 @@ package com.example.hrm_demo_api.filter;
 
 import java.lang.reflect.Type;
 
-import com.example.hrm_demo_api.dto.employee.CreateEmployeeRequest;
 import com.example.hrm_demo_api.service.ApplicationLogService;
 import com.example.hrm_demo_api.service.ApplicationLogService.Severity;
 import org.slf4j.MDC;
@@ -53,13 +52,6 @@ public class RequestPayloadLoggingAdvice extends RequestBodyAdviceAdapter {
     }
 
     private String safePayload(Object body) {
-        if (body instanceof CreateEmployeeRequest employee) {
-            String code = employee.employeeCode();
-            if (code != null && code.matches("[A-Za-z0-9_-]{1,50}")) {
-                return "{employeeCode=" + code + "}";
-            }
-        }
-
         return "[omitted]";
     }
 }

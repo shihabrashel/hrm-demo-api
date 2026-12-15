@@ -12,6 +12,8 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtGra
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import org.springframework.security.config.Customizer;
+import com.example.hrm_demo_api.filter.EncryptedTransportFilter;
+import org.springframework.web.filter.CorsFilter;
 
 
 @Configuration
@@ -20,7 +22,8 @@ public class SecurityConfig {
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity httpSecurity,
                                                    @Value("${app.api.auth-path}") String authPath,
-                                                   @Value("${app.api.base-path}") String apiBasePath){
+                                                   @Value("${app.api.base-path}") String apiBasePath,
+                                                   EncryptedTransportFilter transportFilter){
 
         var paths = PathPatternRequestMatcher.withDefaults();
 
@@ -28,6 +31,7 @@ public class SecurityConfig {
         var verifyOtp=paths.matcher(HttpMethod.POST, authPath + "/verify-otp");
         var refresh = paths.matcher(HttpMethod.POST, authPath + "/refresh");
         var logout = paths.matcher(HttpMethod.POST, authPath + "/logout");
+        var transportKey=paths.matcher(HttpMethod.GET, apiBasePath + "/transport/key");
 
         var roleConverter = new JwtGrantedAuthoritiesConverter();
         roleConverter.setAuthoritiesClaimName("roles");
@@ -38,10 +42,11 @@ public class SecurityConfig {
 
         return httpSecurity
                 .cors(Customizer.withDefaults())
+                .addFilterAfter(transportFilter, CorsFilter.class)
                 .sessionManagement(session ->
                         session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers(login, refresh, logout,verifyOtp).permitAll()
+                        .requestMatchers(login, refresh, logout,verifyOtp,transportKey).permitAll()
                         .anyRequest().authenticated())
                 .csrf(csrf -> csrf.ignoringRequestMatchers(
                         login
