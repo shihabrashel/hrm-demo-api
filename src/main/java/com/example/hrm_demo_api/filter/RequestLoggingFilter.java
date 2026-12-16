@@ -31,6 +31,8 @@ public class RequestLoggingFilter extends OncePerRequestFilter {
 
     private final ApplicationLogService applicationLogService;
 
+    public static final String REQUEST_ID_ATTRIBUTE = "requestId";
+
     public RequestLoggingFilter(ApplicationLogService applicationLogService) {
         this.applicationLogService = applicationLogService;
     }
@@ -51,6 +53,7 @@ public class RequestLoggingFilter extends OncePerRequestFilter {
         long startedAt = System.nanoTime();
         String requestId = UUID.randomUUID().toString();
 
+        request.setAttribute(REQUEST_ID_ATTRIBUTE, requestId);
         response.setHeader("X-Request-ID", requestId);
 
         try (var requestContext = MDC.putCloseable("requestId", requestId)) {
@@ -62,14 +65,34 @@ public class RequestLoggingFilter extends OncePerRequestFilter {
                     null
             );
 
-            boolean completed = false;
+            boolean exceptionEscaped = false;
+
             try {
                 filterChain.doFilter(request, response);
-                completed = true;
+            } catch (IOException | ServletException | RuntimeException exception) {
+                exceptionEscaped = true;
+
+                Long userId = (Long) request.getAttribute(
+                        RequestLogContextConfig.USER_ID_ATTRIBUTE
+                );
+
+                applicationLogService.log(
+                        Severity.ERROR,
+                        "HTTP_REQUEST_FAILED",
+                        "requestId=%s method=%s exception=%s"
+                                .formatted(
+                                        requestId,
+                                        request.getMethod(),
+                                        exception.getClass().getName()
+                                ),
+                        userId
+                );
+
+                throw exception;
             } finally {
-                int status = completed
-                        ? response.getStatus()
-                        : HttpServletResponse.SC_INTERNAL_SERVER_ERROR;
+                int status = exceptionEscaped && !response.isCommitted()
+                        ? HttpServletResponse.SC_INTERNAL_SERVER_ERROR
+                        : response.getStatus();
 
                 long durationMs = TimeUnit.NANOSECONDS.toMillis(
                         System.nanoTime() - startedAt
@@ -78,11 +101,11 @@ public class RequestLoggingFilter extends OncePerRequestFilter {
                 Object matchedRoute = request.getAttribute(
                         HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE
                 );
-                String route = matchedRoute == null
-                        ? "(unmapped)"
-                        : matchedRoute.toString();
+                String route = matchedRoute == null ? "(unmapped)" : matchedRoute.toString();
 
-                Long userId = (Long) request.getAttribute(RequestLogContextConfig.USER_ID_ATTRIBUTE);
+                Long userId = (Long) request.getAttribute(
+                        RequestLogContextConfig.USER_ID_ATTRIBUTE
+                );
 
                 applicationLogService.log(
                         severityFor(status),

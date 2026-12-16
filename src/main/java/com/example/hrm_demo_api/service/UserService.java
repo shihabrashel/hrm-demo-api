@@ -15,6 +15,7 @@ import com.example.hrm_demo_api.repository.UserRepository;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.ObjectMapper;
 
 import java.util.List;
 
@@ -24,15 +25,21 @@ public class UserService {
     private final UserRepository userRepository;
     private final RoleRepository roleRepository;
     private final PasswordEncoder passwordEncoder;
+    private final DataAuditLogService dataAuditLogService;
+    private final ObjectMapper objectMapper;
 
     public UserService(EmployeeRepository employeeRepository
     , UserRepository userRepository
     ,RoleRepository roleRepository
-    ,PasswordEncoder passwordEncoder){
+    ,PasswordEncoder passwordEncoder
+    ,DataAuditLogService dataAuditLogService
+    ,ObjectMapper objectMapper){
         this.employeeRepository=employeeRepository;
         this.userRepository=userRepository;
         this.roleRepository=roleRepository;
         this.passwordEncoder=passwordEncoder;
+        this.dataAuditLogService=dataAuditLogService;
+        this.objectMapper=objectMapper;
     }
 
     @Transactional(readOnly = true)
@@ -76,11 +83,33 @@ public class UserService {
         var user = new User(username,request.email(), passwordEncoder.encode(request.password()), actorUserId);
         user.assignRole(role);
 
-        var saved = userRepository.save(user);
-        employee.linkUser(saved.getId(), actorUserId);
+        var savedUser = userRepository.save(user);
+        employee.linkUser(savedUser.getId(), actorUserId);
+
+        var changes = objectMapper.createObjectNode();
+
+        var emailChange = changes.putObject("email");
+        emailChange.putNull("old");
+        emailChange.put("new", savedUser.getEmail());
+
+        var usernameChange = changes.putObject("username");
+        usernameChange.putNull("old");
+        usernameChange.put("new", savedUser.getUsername());
+
+        var activeChange = changes.putObject("isActive");
+        activeChange.putNull("old");
+        activeChange.put("new", savedUser.isActive());
+
+        dataAuditLogService.record(
+                "USER",
+                savedUser.getId(),
+                "CREATED",
+                objectMapper.writeValueAsString(changes),
+                actorUserId
+        );
 
         return new UserResponse(
-                saved.getId(), employee.getId(), saved.getUsername(), saved.isActive()
+                savedUser.getId(), employee.getId(), savedUser.getUsername(), savedUser.isActive()
         );
     }
     @Transactional
@@ -89,18 +118,34 @@ public class UserService {
         if (user.isDeleted()) {
             throw new UserNotFoundException(id);
         }
-
+        boolean oldActive = user.isActive();
         var employee = findLinkedEmployee(id);
+
+        var changes = objectMapper.createObjectNode();
 
         if (user.isActive() != request.isActive()) {
             user.changeActiveStatus(request.isActive(), actorUserId);
+
+            var activeChange = changes.putObject("isActive");
+            activeChange.put("old", oldActive);
+            activeChange.put("new", user.isActive());
         }
 
         if (request.password() != null) {
             var passwordHash = passwordEncoder.encode(request.password());
             user.changePasswordHash(passwordHash, actorUserId);
-        }
 
+            changes.put("passwordChanged", true);
+        }
+        if (!changes.isEmpty()) {
+            dataAuditLogService.record(
+                    "USER",
+                    user.getId(),
+                    "UPDATED",
+                    objectMapper.writeValueAsString(changes),
+                    actorUserId
+            );
+        }
         return toResponse(user, employee);
     }
     @Transactional
@@ -108,8 +153,24 @@ public class UserService {
         User user = findUserForUpdate(id);
         findLinkedEmployee(id);
 
-        if (!user.isDeleted()) {
+        var oldDeleted=user.isDeleted();
+
+        if (!oldDeleted) {
             user.markDeleted(actorUserId);
+
+            var changes = objectMapper.createObjectNode();
+
+            var deletedChange = changes.putObject("isDeleted");
+            deletedChange.put("old", oldDeleted);
+            deletedChange.put("new", user.isDeleted());
+
+            dataAuditLogService.record(
+                    "USER",
+                    user.getId(),
+                    "DELETED",
+                    objectMapper.writeValueAsString(changes),
+                    actorUserId
+            );
         }
     }
 
